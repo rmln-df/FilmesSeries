@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netflix Mini</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#0b0b0b;
+color:#fff;
+}
+
+header{
+padding:15px;
+text-align:center;
+font-size:20px;
+font-weight:bold;
+background:#111;
+}
+
+.menu{
+display:flex;
+gap:10px;
+padding:10px;
+}
+.menu button{
+flex:1;
+background:#222;
+color:#fff;
+border:none;
+padding:10px;
+border-radius:8px;
+}
+.menu button.active{
+background:red;
+}
+
+.searchBox{
+display:flex;
+padding:10px;
+gap:10px;
+}
+
+input{
+flex:1;
+padding:12px;
+border:none;
+border-radius:8px;
+outline:none;
+}
+
+button{
+padding:12px;
+border:none;
+border-radius:8px;
+background:red;
+color:#fff;
+font-weight:bold;
+}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:10px;
+padding:10px;
+}
+
+.card{
+background:#1a1a1a;
+border-radius:10px;
+overflow:hidden;
+cursor:pointer;
+position:relative;
+}
+
+.card img{
+width:100%;
+height:200px;
+object-fit:cover;
+}
+
+.card p{
+margin:5px;
+font-size:12px;
+}
+
+.heart{
+position:absolute;
+top:5px;
+right:5px;
+background:#000000aa;
+padding:5px;
+border-radius:50%;
+font-size:14px;
+cursor:pointer;
+}
+
+.player{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:black;
+display:none;
+flex-direction:column;
+}
+
+iframe{
+width:100%;
+height:100%;
+border:none;
+}
+
+.close{
+position:absolute;
+top:10px;
+right:10px;
+background:red;
+color:#fff;
+padding:10px;
+border-radius:8px;
+}
+
+.msg{
+text-align:center;
+padding:20px;
+color:#aaa;
+}
+</style>
+</head>
+
+<body>
+
+<header>🎬 NETFLIX MINI</header>
+
+<div class="menu">
+<button class="active" onclick="trocar('movie',this)">Filmes</button>
+<button onclick="trocar('tv',this)">Séries</button>
+<button onclick="trocar('music',this)">Música</button>
+<button onclick="verFavoritos()">❤️</button>
+</div>
+
+<div class="searchBox">
+<input id="search" placeholder="Buscar...">
+<button onclick="buscar()">Buscar</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="player" id="player">
+<button class="close" onclick="fechar()">X</button>
+<iframe id="video" allowfullscreen></iframe>
+</div>
+
+<script>
+
+const API_KEY = "915a62be573d876e0ee8a64007a60224";
+
+let tipoAtual = "movie";
+let favoritos = JSON.parse(localStorage.getItem("fav") || "[]");
+
+/* 🎵 MÚSICAS */
+const musicas = [
+{title:"Michael Jackson - Thriller", img:"https://i.ytimg.com/vi/sOnqjkJTMaA/mqdefault.jpg", key:"sOnqjkJTMaA"},
+{title:"Queen - Bohemian Rhapsody", img:"https://i.ytimg.com/vi/fJ9rUzIMcZQ/mqdefault.jpg", key:"fJ9rUzIMcZQ"},
+{title:"Eminem - Lose Yourself", img:"https://i.ytimg.com/vi/_Yhyp-_hX2s/mqdefault.jpg", key:"_Yhyp-_hX2s"},
+{title:"Adele - Hello", img:"https://i.ytimg.com/vi/YQHsXMglC9A/mqdefault.jpg", key:"YQHsXMglC9A"}
+];
+
+window.onload = () => carregar();
+
+/* MENU */
+function trocar(tipo,btn){
+tipoAtual = tipo;
+document.querySelectorAll(".menu button").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");
+carregar();
+}
+
+/* CARREGAR */
+async function carregar(){
+
+if(tipoAtual === "music"){
+mostrarMusicas();
+return;
+}
+
+try{
+let url = tipoAtual === "movie"
+? `https://api.themoviedb.org/3/movie/popular?api_key=${API_KEY}`
+: `https://api.themoviedb.org/3/tv/popular?api_key=${API_KEY}`;
+
+let res = await fetch(url);
+let data = await res.json();
+
+mostrar(data.results);
+
+}catch{
+erro();
+}
+}
+
+/* BUSCAR */
+async function buscar(){
+let q = document.getElementById("search").value;
+
+if(q.trim()===""){
+carregar();
+return;
+}
+
+if(tipoAtual === "music"){
+let lista = musicas.filter(m => m.title.toLowerCase().includes(q.toLowerCase()));
+mostrarMusicas(lista);
+return;
+}
+
+try{
+let url = tipoAtual === "movie"
+? `https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${q}`
+: `https://api.themoviedb.org/3/search/tv?api_key=${API_KEY}&query=${q}`;
+
+let res = await fetch(url);
+let data = await res.json();
+
+mostrar(data.results);
+
+}catch{
+erro();
+}
+}
+
+/* MOSTRAR */
+function mostrar(lista){
+let grid = document.getElementById("grid");
+grid.innerHTML = "";
+
+if(!lista || lista.length===0){
+grid.innerHTML="<div class='msg'>Nada encontrado</div>";
+return;
+}
+
+lista.forEach(item=>{
+let img = item.poster_path
+? "https://image.tmdb.org/t/p/w500"+item.poster_path
+: "https://via.placeholder.com/300";
+
+let nome = item.title || item.name;
+let fav = favoritos.includes(nome);
+
+grid.innerHTML += `
+<div class="card">
+<div class="heart" onclick="toggleFav('${nome}', event)">
+${fav ? "❤️" : "🤍"}
+</div>
+
+<div onclick="assistirTMDB(${item.id})">
+<img src="${img}">
+<p>${nome}</p>
+</div>
+</div>`;
+});
+}
+
+/* MÚSICAS */
+function mostrarMusicas(lista = musicas){
+let grid = document.getElementById("grid");
+grid.innerHTML = "";
+
+lista.forEach(m=>{
+let fav = favoritos.includes(m.title);
+
+grid.innerHTML += `
+<div class="card">
+<div class="heart" onclick="toggleFav('${m.title}', event)">
+${fav ? "❤️" : "🤍"}
+</div>
+
+<div onclick="assistirYT('${m.key}')">
+<img src="${m.img}">
+<p>${m.title}</p>
+</div>
+</div>`;
+});
+}
+
+/* 🔥 TRAILER CORRIGIDO */
+async function assistirTMDB(id){
+try{
+let tipo = tipoAtual === "movie" ? "movie" : "tv";
+
+let res = await fetch(`https://api.themoviedb.org/3/${tipo}/${id}/videos?api_key=${API_KEY}`);
+let data = await res.json();
+
+/* 🔥 pega qualquer vídeo válido */
+let video =
+data.results.find(v => v.site === "YouTube" && v.type === "Trailer") ||
+data.results.find(v => v.site === "YouTube" && v.type === "Teaser") ||
+data.results.find(v => v.site === "YouTube");
+
+let key = video ? video.key : "dQw4w9WgXcQ";
+
+assistirYT(key);
+
+}catch{
+alert("Erro ao carregar trailer");
+}
+}
+
+/* PLAYER */
+function assistirYT(key){
+document.getElementById("video").src =
+`https://www.youtube.com/embed/${key}?autoplay=1`;
+
+document.getElementById("player").style.display="flex";
+}
+
+/* FAVORITOS */
+function toggleFav(nome, e){
+e.stopPropagation();
+
+if(favoritos.includes(nome)){
+favoritos = favoritos.filter(f=>f!==nome);
+}else{
+favoritos.push(nome);
+}
+
+localStorage.setItem("fav", JSON.stringify(favoritos));
+carregar();
+}
+
+function verFavoritos(){
+let grid = document.getElementById("grid");
+grid.innerHTML = "";
+
+if(favoritos.length === 0){
+grid.innerHTML="<div class='msg'>Nenhum favorito</div>";
+return;
+}
+
+favoritos.forEach(nome=>{
+grid.innerHTML += `
+<div class="card">
+<img src="https://via.placeholder.com/300">
+<p>${nome}</p>
+</div>`;
+});
+}
+
+/* FECHAR */
+function fechar(){
+document.getElementById("player").style.display="none";
+document.getElementById("video").src="";
+}
+
+function erro(){
+document.getElementById("grid").innerHTML =
+"<div class='msg'>Erro ao carregar dados</div>";
+}
+
+</script>
+
+</body>
+</html>
